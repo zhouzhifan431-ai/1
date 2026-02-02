@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>TopDev Pro Editor</title>
+    <link rel="manifest" href="manifest.json">
+    <style>
+        body, html { margin: 0; padding: 0; height: 100%; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; }
+        #container { width: 100vw; height: 100vh; }
+        
+        /* 顶部弹出玻璃拟态弹窗 */
+        .toast-container {
+            position: fixed;
+            top: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(15px);
+            -webkit-backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.4);
+            border-radius: 0 0 20px 20px;
+            padding: 12px 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            transition: all 0.7s cubic-bezier(0.19, 1, 0.22, 1);
+            z-index: 10000;
+            opacity: 0;
+        }
+        .toast-active { top: 0; opacity: 1; }
+        .stat-group { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #222; }
+        .stat-value { font-weight: 700; color: #0078d4; }
+        
+        #open-btn {
+            position: fixed; bottom: 30px; right: 30px; z-index: 999; 
+            padding: 12px 24px; background: #0078d4; color: white; 
+            border: none; border-radius: 8px; cursor: pointer; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.15); font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+    <button id="open-btn">📂 打开本地文件</button>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs/loader.min.js"></script>
+    <script>
+        // 注册 PWA 服务脚本
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+
+        require.config({ paths: { vs: 'https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.44.0/min/vs' } });
+
+        let editor;
+        let fileHandle;
+        let lastState = { lines: 0, chars: 0 };
+
+        require(['vs/editor/editor.main'], function () {
+            editor = monaco.editor.create(document.getElementById('container'), {
+                value: '/* 欢迎使用！请点击按钮打开文件，Ctrl+S 保存并查看顶部反馈。 */',
+                language: 'javascript',
+                theme: 'vs',
+                automaticLayout: true,
+                fontSize: 16
+            });
+
+            editor.addCommand(monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS, () => saveFile());
+
+            document.getElementById('open-btn').addEventListener('click', async () => {
+                try {
+                    [fileHandle] = await window.showOpenFilePicker({
+                        types: [{ description: '文本文件', accept: { 'text/*': ['.txt', '.js', '.css', '.html', '.json', '.ahk'] } }],
+                        multiple: false
+                    });
+                    const file = await fileHandle.getFile();
+                    const content = await file.text();
+                    editor.setValue(content);
+                    lastState = { lines: editor.getModel().getLineCount(), chars: content.length };
+                    document.title = `Editing: ${file.name}`;
+                } catch (err) { console.error('Cancelled'); }
+            });
+        });
+
+        async function saveFile() {
+            if (!fileHandle) return;
+            try {
+                const currentText = editor.getValue();
+                const currentLines = editor.getModel().getLineCount();
+                const currentChars = currentText.length;
+
+                const writable = await fileHandle.createWritable();
+                await writable.write(currentText);
+                await writable.close();
+
+                showPremiumToast(currentLines - lastState.lines, currentChars - lastState.chars);
+                lastState = { lines: currentLines, chars: currentChars };
+            } catch (err) { alert("保存失败，请检查写入权限"); }
+        }
+
+        function showPremiumToast(dLine, dChar) {
+            const old = document.querySelector('.toast-container');
+            if (old) old.remove();
+
+            const toast = document.createElement('div');
+            toast.className = 'toast-container';
+            toast.innerHTML = `
+                <span style="font-size: 22px;">💾</span>
+                <div class="stat-group">保存成功! <span style="font-size:18px">✨</span></div>
+                <div class="stat-group" style="border-left: 1px solid rgba(0,0,0,0.1); padding-left: 15px;">
+                    行数 <span class="stat-value">${dLine >= 0 ? '+' : ''}${dLine}</span> 📊
+                </div>
+                <div class="stat-group">
+                    字符 <span class="stat-value">${dChar >= 0 ? '+' : ''}${dChar}</span> 📑
+                </div>
+            `;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.classList.add('toast-active'), 50);
+            setTimeout(() => {
+                toast.classList.remove('toast-active');
+                setTimeout(() => toast.remove(), 700);
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

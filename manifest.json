@@ -1,0 +1,15 @@
+{
+  "name": "TopDev Pro Editor",
+  "short_name": "ProEditor",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0078d4",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/2593/2593549.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
